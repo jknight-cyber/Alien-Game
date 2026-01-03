@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Save the Humans - Rounding Game</title>
+<style>
+  body {
+    font-family: 'Comic Sans MS', cursive, sans-serif;
+    background: #001f3f;
+    color: #fff;
+    text-align: center;
+    padding: 20px;
+    overflow-x: hidden;
+  }
+  h1 {
+    margin-bottom: 10px;
+  }
+  #game-container {
+    max-width: 700px;
+    margin: 0 auto;
+    background: #034078;
+    border-radius: 10px;
+    padding: 20px;
+    position: relative;
+  }
+  #status {
+    font-size: 1.2rem;
+    margin-bottom: 15px;
+  }
+  #question {
+    font-size: 1.5rem;
+    margin: 20px 0;
+  }
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  button.choice-btn {
+    background: #00bfff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 20px;
+    font-size: 1.2rem;
+    cursor: pointer;
+    color: #001f3f;
+    font-weight: bold;
+    transition: background 0.3s ease;
+  }
+  button.choice-btn:hover:not(:disabled) {
+    background: #0077be;
+    color: #fff;
+  }
+  button.choice-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  #feedback {
+    font-size: 1.3rem;
+    margin-bottom: 15px;
+    min-height: 30px;
+  }
+  #humans-count {
+    font-size: 1.2rem;
+    margin-bottom: 10px;
+  }
+  #restart-btn {
+    background: #ff4136;
+    border: none;
+    padding: 12px 25px;
+    font-size: 1.2rem;
+    border-radius: 8px;
+    cursor: pointer;
+    color: white;
+    font-weight: bold;
+    display: none;
+    margin-top: 10px;
+  }
+
+  /* Aliens & humans container */
+  #aliens-humans-container {
+    display: flex;
+    justify-content: space-around;
+    margin-bottom: 20px;
+    position: relative;
+  }
+
+  .alien {
+    width: 80px;
+    height: 80px;
+    background: #66ff99;
+    border-radius: 50% 50% 45% 45% / 60% 60% 40% 40%;
+    position: relative;
+    animation: float 3s ease-in-out infinite;
+    box-shadow: 0 0 8px #66ff99;
+    cursor: default;
+  }
+  .alien::before, .alien::after {
+    content: "";
+    position: absolute;
+    top: 20px;
+    width: 20px;
+    height: 20px;
+    background: #003300;
+    border-radius: 50%;
+  }
+  .alien::before {
+    left: 15px;
+  }
+  .alien::after {
+    right: 15px;
+  }
+  .alien-mouth {
+    position: absolute;
+    bottom: 15px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 40px;
+    height: 10px;
+    background: #003300;
+    border-radius: 0 0 20px 20px;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-12px); }
+  }
+
+  /* Humans container */
+  #humans-container {
+    display: flex;
+    justify-content: center;
+    gap: 15px;
+    flex-wrap: nowrap;
+    position: relative;
+    min-height: 90px;
+  }
+  .human {
+    width: 40px;
+    height: 70px;
+    background: #ffe066;
+    border-radius: 20% 20% 40% 40% / 50% 50% 80% 80%;
+    position: relative;
+    box-shadow: 0 0 6px #ffd700;
+    transition: transform 0.5s ease, opacity 0.5s ease;
+  }
+  .human::before {
+    content: "";
+    position: absolute;
+    top: 5px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 30px;
+    height: 30px;
+    background: #ffcc80;
+    border-radius: 50%;
+    box-shadow: inset 0 4px 0 #cc6600;
+  }
+  .human.saved {
+    box-shadow: 0 0 12px 4px #00ff00;
+    transform: translateY(-15px) scale(1.2);
+  }
+  .human.lost {
+    opacity: 0.3;
+    transform: translateY(15px) scale(0.8);
+  }
+
+  /* Spaceship */
+  #spaceship {
+    position: absolute;
+    top: -50px;
+    right: 20px;
+    width: 100px;
+    height: 60px;
+    background: linear-gradient(135deg, #888, #444);
+    border-radius: 50% / 30%;
+    box-shadow: 0 0 15px 5px #aaf;
+    filter: drop-shadow(0 0 3px #aaf);
+  }
+  #spaceship::before {
+    content: "";
+    position: absolute;
+    top: -25px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 60px;
+    height: 20px;
+    background: #66ccff;
+    border-radius: 30px;
+    box-shadow: 0 0 12px #66ccff;
+  }
+
+  /* Correct and incorrect flashes */
+  #game-container.correct {
+    animation: correctFlash 0.8s ease;
+  }
+  #game-container.incorrect {
+    animation: incorrectFlash 0.8s ease;
+  }
+  @keyframes correctFlash {
+    0%, 100% { background-color: #034078; }
+    50% { background-color: #007f00; }
+  }
+  @keyframes incorrectFlash {
+    0%, 100% { background-color: #034078; }
+    50% { background-color: #7f0000; }
+  }
+
+  /* Animation flying to safe zone */
+  .fly-to-safe {
+    position: fixed !important;
+    z-index: 1000;
+    transition: transform 1s ease, opacity 1s ease;
+  }
+  .fall-back {
+    position: fixed !important;
+    z-index: 1000;
+    transition: transform 1s ease, opacity 1s ease;
+    opacity: 1 !important;
+  }
+
+  #safe-zone {
+    position: absolute;
+    top: -50px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 200px;
+    height: 70px;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+  <h1>Save the Humans from Aliens!</h1>
+  <div id="game-container">
+    <div id="aliens-humans-container">
+      <!-- Aliens on left -->
+      <div id="aliens" aria-label="Aliens">
+        <div class="alien" title="Alien 1"><div class="alien-mouth"></div></div>
+        <div class="alien" style="animation-delay: 1s" title="Alien 2"><div class="alien-mouth"></div></div>
+        <div class="alien" style="animation-delay: 2s" title="Alien 3"><div class="alien-mouth"></div></div>
+      </div>
+      <!-- Humans on right -->
+      <div id="humans-container" aria-live="polite" aria-label="Humans saved">
+        <!-- Humans created by JS -->
+      </div>
+      <div id="safe-zone" aria-hidden="true"></div>
+    </div>
+
+    <div id="status">Round the number to save a human!</div>
+    <div id="humans-count">Humans saved: 5</div>
+    <div id="question">Loading...</div>
+    <div class="choices" role="list"></div>
+    <div id="feedback" aria-live="assertive" aria-atomic="true"></div>
+    <button id="restart-btn" aria-label="Restart game">Play Again</button>
+    <div id="spaceship" aria-hidden="true"></div>
+  </div>
+
+<script>
+const problems = [
+  {number: 374, place: 10},
+  {number: 461, place: 100},
+  {number: 589, place: 10},
+  {number: 732, place: 100},
+  {number: 295, place: 10},
+  {number: 814, place: 100},
+  {number: 658, place: 10},
+  {number: 499, place: 100},
+  {number: 723, place: 10},
+  {number: 355, place: 100}
+];
+
+function roundNumber(num, place) {
+  if (place === 10) {
+    return Math.round(num / 10) * 10;
+  } else if (place === 100) {
+    return Math.round(num / 100) * 100;
+  }
+  return num;
+}
+
+function shuffleArray(arr) {
+  let a = arr.slice();
+  for (let i = a.length -1; i > 0; i--) {
+    let j = Math.floor(Math.random() * (i+1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const humansStart = 5;
+let humansSaved = humansStart;
+let currentProblemIndex = 0;
+
+const statusDiv = document.getElementById('status');
+const questionDiv = document.getElementById('question');
+const choicesDiv = document.querySelector('.choices');
+const feedbackDiv = document.getElementById('feedback');
+const humansCountDiv = document.getElementById('humans-count');
+const restartBtn = document.getElementById('restart-btn');
+const humansContainer = document.getElementById('humans-container');
+const gameContainer = document.getElementById('game-container');
+const safeZone = document.getElementById('safe-zone');
+
+function generateChoices(correctAnswer) {
+  let choices = new Set();
+  choices.add(correctAnswer);
+
+  while (choices.size < 4) {
+    let delta = (Math.floor(Math.random() * 4) + 1) * (Math.random() < 0.5 ? -1 : 1) * (correctAnswer >= 100 ? 10 : 1);
+    let wrong = correctAnswer + delta;
+    if (wrong > 0 && wrong !== correctAnswer) {
+      choices.add(wrong);
+    }
+  }
+
+  return shuffleArray(Array.from(choices));
+}
+
+function createHumans() {
+  humansContainer.innerHTML = '';
+  for (let i = 0; i < humansStart; i++) {
+    const humanDiv = document.createElement('div');
+    humanDiv.className = 'human';
+    humanDiv.dataset.index = i;
+    if (i < humansSaved) {
+      humanDiv.classList.add('saved');
+    } else {
+      humanDiv.classList.add('lost');
+    }
+    humansContainer.appendChild(humanDiv);
+  }
+}
+
+function updateHumansCount() {
+  humansCountDiv.textContent = `Humans saved: ${humansSaved}`;
+}
+
+function animateHumanToSafe(humanDiv) {
+  const startRect = humanDiv.getBoundingClientRect();
+  const safeRect = safeZone.getBoundingClientRect();
+
+  // Clone for animation
+  const clone = humanDiv.cloneNode(true);
+  clone.style.position = 'fixed';
+  clone.style.left = startRect.left + 'px';
+  clone.style.top = startRect.top + 'px';
+  clone.style.margin = 0;
+  clone.style.transition = 'transform 1s ease, opacity 1s ease';
+  clone.style.zIndex = 1000;
+  document.body.appendChild(clone);
+
+  // Calculate translation
+  const translateX = safeRect.left + safeRect.width/2 - startRect.left - humanDiv.offsetWidth/2;
+  const translateY = safeRect.top + safeRect.height/2 - startRect.top - humanDiv.offsetHeight/2;
+
+  requestAnimationFrame(() => {
+    clone.style.transform = `translate(${translateX}px, ${translateY}px) scale(1.5)`;
+    clone.style.opacity = '0.8';
+  });
+
+  // Remove clone after animation
+  setTimeout(() => {
+    clone.remove();
+  }, 1100);
+}
+
+function animateHumanFallBack(humanDiv) {
+  const startRect = humanDiv.getBoundingClientRect();
+  const aliensDiv = document.getElementById('aliens');
+  const aliensRect = aliensDiv.getBoundingClientRect();
+
+  // Clone for animation
+  const clone = humanDiv.cloneNode(true);
+  clone.style.position = 'fixed';
+  clone.style.left = startRect.left + 'px';
+  clone.style.top = startRect.top + 'px';
+  clone.style.margin = 0;
+  clone.style.transition = 'transform 1s ease, opacity 1s ease';
+  clone.style.zIndex = 1000;
+  document.body.appendChild(clone);
+
+  // Calculate translation towards aliens/spaceship (bottom left-ish)
+  const translateX = aliensRect.left + aliensRect.width/2 - startRect.left - humanDiv.offsetWidth/2;
+  const translateY = aliensRect.top + aliensRect.height + 40 - startRect.top - humanDiv.offsetHeight/2;
+
+  requestAnimationFrame(() => {
+    clone.style.transform = `translate(${translateX}px, ${translateY}px) rotate(45deg) scale(0.5)`;
+    clone.style.opacity = '0';
+  });
+
+  setTimeout(() => {
+    clone.remove();
+  }, 1100);
+}
+
+function showProblem() {
+  feedbackDiv.textContent = '';
+  gameContainer.classList.remove('correct', 'incorrect');
+
+  if (currentProblemIndex >= problems.length || humansSaved <= 0) {
+    endGame();
+    return;
+  }
+
+  let prob = problems[currentProblemIndex];
+  questionDiv.textContent = `Round ${prob.number} to the nearest ${prob.place}`;
+  updateHumansCount();
+  createHumans();
+
+  choicesDiv.innerHTML = '';
+  let correctAnswer = roundNumber(prob.number, prob.place);
+  let options = generateChoices(correctAnswer);
+  options.forEach(opt => {
+    let btn = document.createElement('button');
+    btn.className = 'choice-btn';
+    btn.textContent = opt;
+    btn.setAttribute('role', 'listitem');
+    btn.onclick = () => checkAnswer(opt, correctAnswer);
+    choicesDiv.appendChild(btn);
+  });
+}
+
+function checkAnswer(selected, correct) {
+  choicesDiv.querySelectorAll('button').forEach(b => b.disabled = true);
+
+  const humansDivs = Array.from(document.querySelectorAll('#humans-container .human'));
+
+  if (selected === correct) {
+    feedbackDiv.textContent = 'Correct! You saved a human! 👏';
+    gameContainer.classList.add('correct');
+    if (humansSaved < humansStart) {
+      humansSaved++;
+      // Animate the human moving to safe zone
+      const humanToSave = humansDivs[humansSaved - 1];
+      animateHumanToSafe(humanToSave);
+    }
+  } else {
+    feedbackDiv.textContent = 'Oops! The alien got a human back! 👾';
+    gameContainer.classList.add('incorrect');
+    if (humansSaved > 0) {
+      // Animate the last saved human falling back
+      const humanLost = humansDivs[humansSaved - 1];
+      animateHumanFallBack(humanLost);
+      humansSaved--;
+    }
+  }
+
+  currentProblemIndex++;
+  updateHumansCount();
+
+  setTimeout(() => {
+    gameContainer.classList.remove('correct', 'incorrect');
+    if (humansSaved <= 0) {
+      endGame();
+    } else {
+      showProblem();
+    }
+  }, 1500);
+}
+
+function endGame() {
+  choicesDiv.innerHTML = '';
+  createHumans();
+  if (humansSaved > 0) {
+    questionDiv.textContent = `🎉 You saved ${humansSaved} humans! Great job!`;
+  } else {
+    questionDiv.textContent = `😢 All humans abducted. Try again!`;
+  }
+  feedbackDiv.textContent = '';
+  restartBtn.style.display = 'inline-block';
+}
+
+restartBtn.onclick = () => {
+  humansSaved = humansStart;
+  currentProblemIndex = 0;
+  restartBtn.style.display = 'none';
+  showProblem();
+};
+
+problems.sort(() => Math.random() - 0.5);
+showProblem();
+</script>
+</body>
+</html>
